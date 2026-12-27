@@ -1,0 +1,65 @@
+name: Build 8beats image
+
+# Builds the upstream Dockerfile at a pinned upstream tag and pushes
+# ghcr.io/8beats/tinyice:<version>. Run by hand: Actions > Build 8beats image.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag to build (DatanoiseTV/tinyice)
+        required: true
+        default: v2.14.0
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the upstream tag
+        uses: actions/checkout@v7
+        with:
+          repository: DatanoiseTV/tinyice
+          ref: refs/tags/${{ inputs.tag }}
+
+      - name: Version and commit
+        id: meta
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/8beats/tinyice:${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/8beats/tinyice
+            org.opencontainers.image.revision=${{ steps.meta.outputs.commit }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ steps.meta.outputs.commit }}
+
+      - name: Check the version
+        env:
+          IMAGE: ghcr.io/8beats/tinyice:${{ steps.meta.outputs.version }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker pull "$IMAGE"
+          docker run --rm "$IMAGE" -version | tee version.txt
+          grep -q "TinyIce $VERSION " version.txt
