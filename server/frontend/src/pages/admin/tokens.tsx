@@ -10,7 +10,7 @@ import { CreateDialog } from './tokens/CreateDialog'
 import { SecretDialog, type Secret } from './tokens/SecretDialog'
 import { absTime, ago, isNever, useLoad, useMe, useRole } from './users/lib'
 
-interface Token { id: string; name: string; username: string; created_at: string; last_used_at: string; last_used_ip: string; expires_at: string; prefix: string }
+interface Token { id: string; name: string; username: string; created_at: string; last_used_at: string; last_used_ip: string; expires_at: string; prefix: string; mounts?: string[]; scopes?: string[] }
 type Scope = 'mine' | 'all'
 const SOON = 14 * 86400e3
 
@@ -62,7 +62,7 @@ export default function Tokens() {
 
   return (
     <>
-      <PageHeader title="API keys" sub="Bearer tokens for scripts and integrations. A key acts as the account that created it."
+      <PageHeader title="API keys" sub="Bearer tokens for scripts and integrations. A key acts as the account that created it, unless it was created with mounts and scopes (API only)."
         actions={<Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />Create key</Button>} />
 
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -83,7 +83,7 @@ export default function Tokens() {
           : visible.length === 0 ? <EmptyState icon={<Icon name="search" size={20} />} title="No key matches" body={isSuper && scope === 'mine' ? 'Try the Everyone view or change the filter.' : 'Change the filter.'} action={<Button onClick={() => { setQ(''); setScope('all') }}>Clear filters</Button>} />
           : (
             <Table>
-              <thead><tr><Th>Name</Th><Th className="max-sm:hidden">Key</Th><Th className="max-sm:hidden">Created</Th><Th className="max-sm:hidden">Last used</Th><Th>Expires</Th><Th align="right" className="relative"><span className="sr-only">Actions</span></Th></tr></thead>
+              <thead><tr><Th>Name</Th><Th className="max-sm:hidden">Key</Th><Th>Access</Th><Th className="max-sm:hidden">Created</Th><Th className="max-sm:hidden">Last used</Th><Th>Expires</Th><Th align="right" className="relative"><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
                 {visible.map((t) => {
                   const ex = expiry(t, now)
@@ -94,6 +94,14 @@ export default function Tokens() {
                         <div className="mt-1 font-mono text-[10px] text-faint sm:hidden">{t.prefix} · used {ago(t.last_used_at)}</div>
                       </Td>
                       <Td mono className="text-muted max-sm:hidden">{t.prefix}</Td>
+                      <Td>
+                        {t.scopes?.length ? (
+                          <div className="flex flex-wrap items-center gap-1" title="Limited key: only these actions, only on these mounts">
+                            {t.scopes.map((s) => <Badge key={s}>{s}</Badge>)}
+                            <span className="font-mono text-[11px] text-muted">{(t.mounts ?? []).join(' ')}</span>
+                          </div>
+                        ) : <span className="text-xs text-faint">Full account</span>}
+                      </Td>
                       <Td className="max-sm:hidden"><span className="num font-mono text-xs text-muted" title={absTime(t.created_at)}>{ago(t.created_at)}</span></Td>
                       <Td className="max-sm:hidden">
                         {isNever(t.last_used_at) ? <span className="text-xs text-faint">Never used</span>

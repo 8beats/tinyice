@@ -15,6 +15,34 @@ http://localhost:8080
 - **Admin endpoints**: Session-based authentication via `/login`
 - **Source endpoints**: Basic Auth (username can be empty, password is mount password or default source password)
 - **Public endpoints**: No authentication required
+- **API tokens**: `Authorization: Bearer ti_...`, see below
+
+### API tokens
+
+Create a token from a logged-in session with `POST /api/tokens` (a request authenticated with a token can't create tokens). List them with `GET /api/tokens` and revoke one with `DELETE /api/tokens?id=<id>`.
+
+```json
+POST /api/tokens
+{ "name": "zamboni", "expires_at": "2027-12-31T00:00:00Z", "mounts": ["/auto"], "scopes": ["read", "autodj:control"] }
+```
+
+`name` is required. `expires_at` (RFC 3339) is optional. The raw token is in the response once and is never shown again.
+
+**Unlimited token.** Without `mounts` and `scopes`, a token has all the rights of the user who created it. Tokens created before these fields existed are unlimited.
+
+**Limited token.** With `mounts` and `scopes` (give both, or neither), the token can only make these requests, and only on its mounts:
+
+| Scope | Requests |
+|---|---|
+| `read` | `GET /api/autodj`, `GET /api/autodj/queue?mount=`, `GET /api/autodj/{mount}/queue`, `GET /api/streams`, `GET /api/stats` |
+| `autodj:control` | `POST /api/autodj/next?mount=`, `POST /api/autodj/{mount}/next`, `POST /api/autodj/queue`, `POST /api/autodj/{mount}/queue`, `POST /api/autodj/{mount}/playlist/playnext` |
+| `metadata` | `POST /admin/metadata?mount=&song=` |
+
+- Any other request with a limited token gets `403`: config, users, tokens, other AutoDJ actions (play, pause, playlist, volume...), and the admin pages.
+- A request on a mount the token doesn't list gets `403`. Lists (`GET /api/autodj`, `/api/streams`, `/api/stats`) only show the token's mounts.
+- A token never gets more than its user. It acts as a `dj` that only owns the token's mounts, and only the mounts its user can reach (a superadmin reaches every mount).
+- An expired token gets `401`, limited or not.
+- `GET /api/tokens` shows `mounts` and `scopes` for a limited token. They are absent for an unlimited token.
 
 ## Admin Endpoints
 

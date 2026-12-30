@@ -857,7 +857,7 @@ func (s *Server) Start() error {
 	// Setup guard is handled inside the "/" catch-all handler since it intercepts all routes.
 	// The withSetupGuard middleware is not used because the "/" handler in Go's ServeMux
 	// catches routes before they reach more specific handlers when registered as a catch-all.
-	var handler http.Handler = mux
+	var handler http.Handler = s.withTokenLimits(mux)
 	if s.Config.MultiTenant != nil && s.Config.MultiTenant.Enabled {
 		handler = s.withTenant(handler)
 	}
