@@ -1,14 +1,16 @@
 name: Build 8beats image
 
-# Builds the upstream Dockerfile at a pinned upstream tag and pushes
-# ghcr.io/8beats/tinyice:<version>. Run by hand: Actions > Build 8beats image.
+# Builds the Dockerfile at a tag of this repository and pushes
+# ghcr.io/8beats/tinyice:<tag without the v>. The tag is ours (v2.14.0-8b.1)
+# or an upstream one, which the fork also has (v2.14.0).
+# Run by hand: Actions > Build 8beats image.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Upstream tag to build (DatanoiseTV/tinyice)
+        description: Tag of 8beats/tinyice to build (e.g. v2.14.0-8b.1)
         required: true
-        default: v2.14.0
+        default: v2.14.0-8b.1
 
 permissions:
   contents: read
@@ -18,10 +20,9 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the upstream tag
+      - name: Check out the tag
         uses: actions/checkout@v7
         with:
-          repository: DatanoiseTV/tinyice
           ref: refs/tags/${{ inputs.tag }}
 
       - name: Version and commit

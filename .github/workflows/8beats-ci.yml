@@ -1,0 +1,36 @@
+name: 8beats CI
+
+# Go vet and tests on pull requests and on main. The embedded web UI
+# (server/frontend/dist) is committed, so the Go build needs no Node step.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Not gofmt-formatted:"; echo "$unformatted"; exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      # A relay test (pion WebRTC/mDNS) sometimes hangs; fail in minutes,
+      # not after Go's default 10.
+      - name: go test
+        run: go test -timeout 5m ./...

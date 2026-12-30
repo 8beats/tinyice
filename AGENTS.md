@@ -6,9 +6,9 @@ The rest of this repository is upstream's code. Its own docs (`README.md`, `DEVE
 
 ## Why the fork exists
 
-- Upstream stopped publishing images at 2.12.3 (`ghcr.io/datanoisetv/tinyice`). We build our own: `ghcr.io/8beats/tinyice:<version>`, from a pinned upstream tag.
+- Upstream stopped publishing images at 2.12.3 (`ghcr.io/datanoisetv/tinyice`). We build our own: `ghcr.io/8beats/tinyice:<version>`, from a tag of this fork.
 - We can carry fixes we need before upstream has them (for example the fallback return, for live slots).
-- Our changes go upstream as pull requests. The fork stays as close to upstream as possible.
+- Our changes go upstream as pull requests. The fork stays as close to upstream as possible. Exception: scoped API tokens are fork-only, not offered upstream.
 
 The spec is [`docs/radio.md` in 8beats/cms](https://github.com/8beats/cms/blob/main/docs/radio.md), sections "tinyice test" and "Infrastructure". The radio deploy (Kamal, tinyice's config, the pinned image version) lives in `8beats/radio`, not here.
 
@@ -17,7 +17,9 @@ The spec is [`docs/radio.md` in 8beats/cms](https://github.com/8beats/cms/blob/m
 | File | Why |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | This file. `CLAUDE.md` only contains `@AGENTS.md`, so Claude Code reads it too. |
-| `.github/workflows/8beats-image.yml` | Builds and pushes our image, run by hand. |
+| `.github/workflows/8beats-image.yml` | Builds and pushes our image from a tag of this fork, run by hand. |
+| `.github/workflows/8beats-ci.yml` | `gofmt`, `go vet` and `go test` on pull requests and on `main`. |
+| `server/token_scopes.go`, `server/token_scopes_test.go`, small changes in `config/config.go` (`APIToken.Mounts`, `APIToken.Scopes`), `server/auth.go` (`checkAuth`), `server/handlers_api_v2.go` (token endpoints), `server/server.go` (middleware), the admin token page, `API.md`, `server/openapi.yaml` | Scoped API tokens ([#3](https://github.com/8beats/tinyice/issues/3)): a token limited to some mounts and scopes (`read`, `autodj:control`, `metadata`). Zamboni's and the CMS's tokens only skip and read on `/auto`. Fork-only. |
 | `.github/workflows/release.yml.disabled` | Upstream's `release.yml`, renamed so GitHub never runs it here. |
 
 Fork notes live in this file only (no separate `8BEATS.md`), so there is one place to keep up to date.
@@ -28,35 +30,39 @@ Upstream's release workflow runs on every `v*` tag and would publish releases an
 
 If an upstream merge brings back a new `release.yml` (or another workflow triggered by tags), disable it the same way.
 
+## Tags
+
+Our releases are tagged `v<upstream version>-8b.<N>` on this fork: `v2.14.0-8b.1`, then `v2.14.0-8b.2`, and so on. `N` starts again at 1 on a new upstream version. The image tag is the tag without its `v`: `ghcr.io/8beats/tinyice:2.14.0-8b.1`. Upstream tags (`v2.14.0`) can be built too, once they are pushed to this fork. Only Lucas pushes tags.
+
 ## Build the image
 
 1. On GitHub: Actions > **Build 8beats image** > Run workflow.
-2. Enter the upstream tag (default `v2.14.0`).
+2. Enter the tag (default `v2.14.0-8b.1`).
 
-The workflow checks out that tag from `DatanoiseTV/tinyice` (our fork has no tags), builds the upstream `Dockerfile` for `linux/amd64` with `VERSION` (the tag without its `v`) and `COMMIT`, and pushes `ghcr.io/8beats/tinyice:<version>`, for example `ghcr.io/8beats/tinyice:2.14.0`. It then runs `-version` on the pushed image and fails unless it prints that version. It takes about 3.5 minutes.
+The workflow checks out that tag of this repository, builds the upstream `Dockerfile` for `linux/amd64` with `VERSION` (the tag without its `v`) and `COMMIT`, and pushes `ghcr.io/8beats/tinyice:<version>`, for example `ghcr.io/8beats/tinyice:2.14.0-8b.1`. It then runs `-version` on the pushed image and fails unless it prints that version. It takes about 3.5 minutes.
 
 Build locally, the same way:
 
 ```sh
-git fetch upstream tag v2.14.0 --no-tags
-mkdir -p /tmp/tinyice-src && git archive v2.14.0 | tar -x -C /tmp/tinyice-src
+git fetch origin tag v2.14.0-8b.1 --no-tags
+mkdir -p /tmp/tinyice-src && git archive v2.14.0-8b.1 | tar -x -C /tmp/tinyice-src
 docker build --platform linux/amd64 \
-  --build-arg VERSION=2.14.0 \
-  --build-arg COMMIT=$(git rev-parse 'v2.14.0^{commit}') \
-  -t tinyice:2.14.0 /tmp/tinyice-src
-docker run --rm tinyice:2.14.0 -version   # TinyIce 2.14.0 (commit 75a64a9ae41c, ...)
+  --build-arg VERSION=2.14.0-8b.1 \
+  --build-arg COMMIT=$(git rev-parse 'v2.14.0-8b.1^{commit}') \
+  -t tinyice:2.14.0-8b.1 /tmp/tinyice-src
+docker run --rm tinyice:2.14.0-8b.1 -version   # TinyIce 2.14.0-8b.1 (commit ..., ...)
 ```
 
-## Update the pinned tag
+## Release a new version
 
-1. Read upstream's `CHANGELOG.md` for the new tag.
-2. Change the `default:` of the `tag` input in `.github/workflows/8beats-image.yml`, in a pull request.
-3. After the merge, run the workflow.
+1. Merge the pull requests on `main` (Lucas).
+2. Tag `main` with the next `v<upstream version>-8b.<N>` and push the tag (Lucas).
+3. Change the `default:` of the `tag` input in `.github/workflows/8beats-image.yml` (a pull request), and run the workflow with the tag.
 4. Change the image version in `8beats/radio` (its own pull request).
 
 ## Carry a fix
 
-Not needed yet. When it is: fix it on a branch here, open the pull request upstream too, and build from our branch (the workflow will need a `repository`/`ref` input for that). Once upstream releases the fix, go back to building upstream tags.
+Fix it on a branch here and merge it on `main`, then release a new `-8b.N` tag. If the fix is useful upstream, open the pull request upstream too, and drop our copy at the next upstream merge.
 
 ## Merge upstream
 
@@ -70,7 +76,9 @@ Check that no workflow triggered by tags or pushes came back (see above), then o
 
 ## Tests
 
-Upstream's tests: `go test ./...` (see `DEVELOPERS.md`). The fork has no code changes yet, so there is no CI of its own beyond the image workflow.
+`go test ./...` (see `DEVELOPERS.md`), with `go vet ./...` and `gofmt -l .`. `.github/workflows/8beats-ci.yml` runs them on every pull request. A relay test (pion WebRTC/mDNS) sometimes hangs locally: run it again.
+
+The web UI in `server/frontend/dist` is committed and embedded in the Go binary. The Docker image builds it again from `server/frontend/src`, so a change to the UI source reaches the image without a new `dist`. To check a UI change: `cd server/frontend && npm ci && npx tsc --noEmit`.
 
 ## Rules (from [8beats/cms#35](https://github.com/8beats/cms/issues/35))
 
