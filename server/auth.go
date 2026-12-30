@@ -211,6 +211,14 @@ func (s *Server) checkAuth(r *http.Request) (*config.User, bool) {
 				if !exists {
 					return nil, false
 				}
+				// A limited token acts as a restricted copy of its user
+				// (see token_scopes.go).
+				if tok.Limited() {
+					if !tokenAllowsRequest(tok, r) {
+						return nil, false
+					}
+					user = s.restrictedTokenUser(user, tok)
+				}
 				// Update last-used tracking (debounced save)
 				s.touchToken(tok, s.clientIP(r))
 				return user, true

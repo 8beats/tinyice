@@ -89,6 +89,42 @@ type APIToken struct {
 	LastUsedAt string `json:"last_used_at"`
 	LastUsedIP string `json:"last_used_ip"`
 	ExpiresAt  string `json:"expires_at"`
+	// Mounts and Scopes limit the token (8beats fork). Both empty: the
+	// token has its user's full rights, as before.
+	Mounts []string `json:"mounts,omitempty"`
+	Scopes []string `json:"scopes,omitempty"`
+}
+
+// Scopes a limited API token can hold.
+const (
+	TokenScopeRead          = "read"           // status, AutoDJ state, listeners
+	TokenScopeAutoDJControl = "autodj:control" // skip and queue on AutoDJ mounts
+	TokenScopeMetadata      = "metadata"       // set the track title
+)
+
+// ValidTokenScope reports whether s is a known token scope.
+func ValidTokenScope(s string) bool {
+	switch s {
+	case TokenScopeRead, TokenScopeAutoDJControl, TokenScopeMetadata:
+		return true
+	}
+	return false
+}
+
+// Limited reports whether the token is restricted to some mounts and
+// scopes instead of acting with its user's full rights.
+func (t *APIToken) Limited() bool {
+	return len(t.Mounts) > 0 || len(t.Scopes) > 0
+}
+
+// HasScope reports whether a limited token holds the scope.
+func (t *APIToken) HasScope(scope string) bool {
+	for _, s := range t.Scopes {
+		if s == scope {
+			return true
+		}
+	}
+	return false
 }
 
 type RelayConfig struct {

@@ -2502,6 +2502,9 @@ func (s *Server) apiGetTokens(w http.ResponseWriter, r *http.Request) {
 		LastUsedIP string `json:"last_used_ip"`
 		ExpiresAt  string `json:"expires_at"`
 		Prefix     string `json:"prefix"`
+		// Absent for an unlimited token (8beats fork).
+		Mounts []string `json:"mounts,omitempty"`
+		Scopes []string `json:"scopes,omitempty"`
 	}
 
 	var result []tokenInfo
@@ -2522,6 +2525,8 @@ func (s *Server) apiGetTokens(w http.ResponseWriter, r *http.Request) {
 			LastUsedIP: tok.LastUsedIP,
 			ExpiresAt:  tok.ExpiresAt,
 			Prefix:     prefix,
+			Mounts:     tok.Mounts,
+			Scopes:     tok.Scopes,
 		})
 	}
 	if result == nil {
@@ -2552,6 +2557,9 @@ func (s *Server) apiCreateToken(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name      string `json:"name"`
 		ExpiresAt string `json:"expires_at"`
+		// Optional limits (8beats fork): see token_scopes.go.
+		Mounts []string `json:"mounts"`
+		Scopes []string `json:"scopes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		jsonError(w, "Invalid request body", http.StatusBadRequest)
@@ -2559,6 +2567,11 @@ func (s *Server) apiCreateToken(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Name == "" {
 		jsonError(w, "Name is required", http.StatusBadRequest)
+		return
+	}
+	mounts, scopes, err := s.normalizeTokenLimits(user, body.Mounts, body.Scopes)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -2579,16 +2592,23 @@ func (s *Server) apiCreateToken(w http.ResponseWriter, r *http.Request) {
 		Role:      user.Role,
 		CreatedAt: time.Now().Format(time.RFC3339),
 		ExpiresAt: body.ExpiresAt,
+		Mounts:    mounts,
+		Scopes:    scopes,
 	}
 
 	s.Config.APITokens = append(s.Config.APITokens, tok)
 	s.Config.SaveConfig()
 
-	jsonResponse(w, map[string]string{
+	resp := map[string]interface{}{
 		"id":    id,
 		"token": raw,
 		"name":  body.Name,
-	})
+	}
+	if tok.Limited() {
+		resp["mounts"] = mounts
+		resp["scopes"] = scopes
+	}
+	jsonResponse(w, resp)
 	s.Audit(r, "token_created", "auth", body.Name, "")
 }
 

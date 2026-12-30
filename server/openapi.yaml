@@ -211,6 +211,14 @@ paths:
                     prefix:
                       type: string
                       description: "Truncated token prefix for identification (e.g. ti_a1b2...)"
+                    mounts:
+                      type: array
+                      items: { type: string }
+                      description: Mounts a limited token may act on. Absent for an unlimited token.
+                    scopes:
+                      type: array
+                      items: { type: string, enum: [read, "autodj:control", metadata] }
+                      description: What a limited token may do on its mounts. Absent for an unlimited token.
     post:
       tags: [Auth]
       summary: Create API token
@@ -236,6 +244,20 @@ paths:
                   type: string
                   format: date-time
                   description: Optional expiry (RFC3339). Omit or empty for no expiry.
+                mounts:
+                  type: array
+                  items: { type: string }
+                  description: |
+                    Optional. Limits the token to these mounts (e.g. ["/auto"]). Give both
+                    mounts and scopes, or neither (a token with its user's full rights).
+                scopes:
+                  type: array
+                  items: { type: string, enum: [read, "autodj:control", metadata] }
+                  description: |
+                    Optional. What a limited token may do on its mounts: read (GET /api/autodj,
+                    /api/autodj/queue, /api/streams, /api/stats), autodj:control (POST
+                    /api/autodj/next and the queue), metadata (POST /admin/metadata).
+                    A limited token gets 403 on every other route.
       responses:
         "200":
           description: Token created — raw token included (shown only once)
