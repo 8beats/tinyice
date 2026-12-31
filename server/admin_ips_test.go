@@ -57,7 +57,7 @@ func TestAdminPath(t *testing.T) {
 }
 
 func TestAdminAllowedIPs(t *testing.T) {
-	_, h := adminIPsHandler(t, "178.105.204.237", "172.18.0.0/16")
+	_, h := adminIPsHandler(t, "203.0.113.7", "172.18.0.0/16")
 
 	// Not allowed: refused before auth, whatever the route.
 	for _, target := range []string{"/api/autodj", "/admin", "/login"} {
@@ -66,7 +66,7 @@ func TestAdminAllowedIPs(t *testing.T) {
 		}
 	}
 	// Allowed: reaches the handler (401 without credentials).
-	for _, remote := range []string{"178.105.204.237:5000", "172.18.0.2:5000", "127.0.0.1:5000", "[::1]:5000"} {
+	for _, remote := range []string{"203.0.113.7:5000", "172.18.0.2:5000", "127.0.0.1:5000", "[::1]:5000"} {
 		if code := fromIP(h, "GET", "/api/autodj", remote); code != http.StatusUnauthorized {
 			t.Errorf("GET /api/autodj from %s: %d, want 401", remote, code)
 		}
@@ -78,11 +78,11 @@ func TestAdminAllowedIPs(t *testing.T) {
 }
 
 func TestAdminAllowedIPsIgnoresForwardedForFromUntrustedPeer(t *testing.T) {
-	_, h := adminIPsHandler(t, "178.105.204.237")
+	_, h := adminIPsHandler(t, "203.0.113.7")
 	r := httptest.NewRequest("GET", "/api/autodj", nil)
 	r.RemoteAddr = "198.51.100.12:1"
-	r.Header.Set("X-Forwarded-For", "178.105.204.237")
-	r.Header.Set("X-Real-IP", "178.105.204.237")
+	r.Header.Set("X-Forwarded-For", "203.0.113.7")
+	r.Header.Set("X-Real-IP", "203.0.113.7")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {

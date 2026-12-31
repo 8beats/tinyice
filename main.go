@@ -192,8 +192,12 @@ func main() {
 	if *domains != "" {
 		cfg.Domains = strings.Split(*domains, ",")
 	}
+	// The flag wins over TINYICE_ADMIN_ALLOWED_IPS, which wins over the config:
+	// the variable keeps the addresses out of the command line and the deploy files.
 	if *adminIPs != "" {
 		cfg.AdminAllowedIPs = strings.Split(*adminIPs, ",")
+	} else if v := os.Getenv("TINYICE_ADMIN_ALLOWED_IPS"); v != "" {
+		cfg.AdminAllowedIPs = strings.Split(v, ",")
 	}
 	srv := server.NewServer(cfg, authLogger, Version, Commit, setupToken)
 
