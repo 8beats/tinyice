@@ -541,19 +541,31 @@ const maxScannedTracks = 50000
 // Existing entries keep their position and id so a scan can be run on a
 // live playlist to pick up newly added files without reordering what is
 // already queued.
+//
+// Entries inside the music directory whose file no longer exists are
+// dropped, so a scan after files were deleted doesn't leave dead entries
+// that the playback loop skips (with a warning) on every pass. Entries
+// outside the music directory are left alone.
 func (s *Streamer) ScanMusicDir() error {
+	_, _, err := s.RescanMusicDir()
+	return err
+}
+
+// RescanMusicDir is ScanMusicDir, and also returns how many entries it
+// added to the playlist and removed from it.
+func (s *Streamer) RescanMusicDir() (added, removed int, err error) {
 	s.mu.RLock()
 	dir := s.MusicDir
 	s.mu.RUnlock()
 	if dir == "" {
-		return fmt.Errorf("music directory not configured")
+		return 0, 0, fmt.Errorf("music directory not configured")
 	}
 
 	// Walk outside the lock: a large library, or one on a network mount,
 	// takes long enough that holding the streamer mutex across it would
 	// stall playback.
 	var found []string
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable entry: skip it, don't abort the scan
 		}
@@ -575,16 +587,41 @@ func (s *Streamer) ScanMusicDir() error {
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("scan %s: %w", dir, err)
+		return 0, 0, fmt.Errorf("scan %s: %w", dir, err)
 	}
 	sort.Strings(found)
 
+	// Entries under dir that the walk didn't see, and whose file is gone.
+	// Checked with Stat (outside the lock) rather than trusting the walk
+	// alone: the walk skips unreadable entries and stops at
+	// maxScannedTracks, and neither means the file was deleted.
+	seen := make(map[string]bool, len(found))
+	for _, path := range found {
+		seen[path] = true
+	}
+	prefix := dir + string(filepath.Separator)
+	gone := make(map[string]bool)
+	for _, path := range s.GetPlaylist() {
+		if seen[path] || !strings.HasPrefix(path, prefix) {
+			continue
+		}
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			gone[path] = true
+		}
+	}
+
 	s.mu.Lock()
+	for i := len(s.Playlist) - 1; i >= 0; i-- {
+		if gone[s.Playlist[i].Path] {
+			s.Playlist = append(s.Playlist[:i], s.Playlist[i+1:]...)
+			s.shiftCursorAfterRemove(i)
+			removed++
+		}
+	}
 	have := make(map[string]bool, len(s.Playlist))
 	for _, ps := range s.Playlist {
 		have[ps.Path] = true
 	}
-	added := 0
 	for _, path := range found {
 		if have[path] {
 			continue
@@ -593,7 +630,7 @@ func (s *Streamer) ScanMusicDir() error {
 		s.NextID++
 		added++
 	}
-	if added > 0 {
+	if added > 0 || removed > 0 {
 		s.PlaylistVersion++
 	}
 	s.titleCache = make(map[string]string)
@@ -603,9 +640,9 @@ func (s *Streamer) ScanMusicDir() error {
 
 	logger.L.Infow("AutoDJ scanned music directory",
 		"mount", s.OutputMount, "dir", dir, "found", len(found),
-		"added", added, "playlist_len", len(currentPlaylist))
+		"added", added, "removed", removed, "playlist_len", len(currentPlaylist))
 
-	if added > 0 {
+	if added > 0 || removed > 0 {
 		s.broadcastIdle("playlist")
 	}
 
@@ -619,7 +656,7 @@ func (s *Streamer) ScanMusicDir() error {
 		}
 	}()
 
-	return nil
+	return added, removed, nil
 }
 
 func (s *Streamer) SavePlaylist() error {

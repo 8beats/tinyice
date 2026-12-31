@@ -260,6 +260,9 @@ type AutoDJConfig struct {
 	SongCommandTimeout   int      `json:"song_command_timeout"`
 	OnPlayCommand        string   `json:"on_play_command,omitempty"`
 	OnPlayCommandTimeout int      `json:"on_play_command_timeout,omitempty"`
+	// OnShutdownCommand runs on SIGTERM/SIGINT, before the graceful
+	// shutdown, when this AutoDJ is playing (8beats fork, 8beats/tinyice#7).
+	OnShutdownCommand string `json:"on_shutdown_command,omitempty"`
 }
 
 type IngestConfig struct {

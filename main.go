@@ -516,6 +516,9 @@ func runEventLoop(srv *server.Server, sigs chan os.Signal) {
 			srv.ReloadConfig(newCfg)
 		case syscall.SIGINT, syscall.SIGTERM:
 			logger.L.Infof("Received %v, shutting down...", sig)
+			// Before the graceful shutdown, which stops the AutoDJs and
+			// can time out on open streams (8beats/tinyice#7).
+			srv.RunShutdownCommands(server.ShutdownCommandsTimeout)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			if err := srv.Shutdown(ctx); err != nil {

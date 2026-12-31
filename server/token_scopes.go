@@ -49,7 +49,7 @@ func tokenRouteScope(r *http.Request) string {
 			return config.TokenScopeAutoDJControl
 		}
 		return ""
-	case "/api/autodj/next":
+	case "/api/autodj/next", "/api/autodj/scan":
 		if post {
 			return config.TokenScopeAutoDJControl
 		}
@@ -77,7 +77,7 @@ func tokenRouteScope(r *http.Request) string {
 			if post {
 				return config.TokenScopeAutoDJControl
 			}
-		case strings.HasSuffix(rest, "/next"):
+		case strings.HasSuffix(rest, "/next"), strings.HasSuffix(rest, "/scan"):
 			if post {
 				return config.TokenScopeAutoDJControl
 			}

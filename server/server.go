@@ -432,6 +432,7 @@ func (s *Server) setupRoutes() *http.ServeMux {
 	mux.HandleFunc("/api/autodj/next", s.apiAutoDJNext)
 	mux.HandleFunc("/api/autodj/shuffle", s.apiAutoDJShuffle)
 	mux.HandleFunc("/api/autodj/loop", s.apiAutoDJLoop)
+	mux.HandleFunc("/api/autodj/scan", s.apiAutoDJScan)
 
 	mux.HandleFunc("/api/autodj/playlist", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -484,7 +485,7 @@ func (s *Server) setupRoutes() *http.ServeMux {
 			"/files", "/playlist", "/queue",
 			"/play", "/pause", "/next", "/prev", "/previous",
 			"/shuffle", "/loop",
-			"/metadata", "/volume",
+			"/metadata", "/volume", "/scan",
 		}
 		for _, suffix := range actionSuffixes {
 			if strings.HasSuffix(path, suffix) {
@@ -557,6 +558,8 @@ func (s *Server) setupRoutes() *http.ServeMux {
 			s.apiAutoDJPause(w, r)
 		case "next":
 			s.apiAutoDJNext(w, r)
+		case "scan":
+			s.apiAutoDJScan(w, r)
 		case "prev", "previous":
 			s.apiAutoDJPrev(w, r)
 		case "shuffle":

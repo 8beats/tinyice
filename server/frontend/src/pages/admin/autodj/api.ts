@@ -30,6 +30,7 @@ export interface DjInstance {
   song_command_timeout: number
   on_play_command: string
   on_play_command_timeout: number
+  on_shutdown_command: string
   queue: PlaylistItem[] | null
 }
 
@@ -50,6 +51,7 @@ export interface DjConfig {
   song_command_timeout?: number
   on_play_command: string
   on_play_command_timeout?: number
+  on_shutdown_command: string
 }
 
 /** GET /api/autodj/browse (browseResponse in handlers_media_browse.go). */
