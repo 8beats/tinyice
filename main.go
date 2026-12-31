@@ -33,6 +33,7 @@ var (
 	useHTTPS    = flag.Bool("use-https", false, "Enable HTTPS (overrides config)")
 	autoHTTPS   = flag.Bool("auto-https", false, "Enable Auto-HTTPS via ACME (overrides config)")
 	domains     = flag.String("domains", "", "Comma-separated list of domains for SSL (overrides config)")
+	adminIPs    = flag.String("admin-allowed-ips", "", "Comma-separated IPs/CIDRs allowed to reach the API and admin UI (overrides config)")
 	logFile     = flag.String("log-file", "", "Path to log file (default is stdout)")
 	logLevel    = flag.String("log-level", "info", "Log level (debug, info, warn, error)")
 	jsonLogs    = flag.Bool("json-logs", false, "Enable JSON logging format")
@@ -190,6 +191,13 @@ func main() {
 	}
 	if *domains != "" {
 		cfg.Domains = strings.Split(*domains, ",")
+	}
+	// The flag wins over TINYICE_ADMIN_ALLOWED_IPS, which wins over the config:
+	// the variable keeps the addresses out of the command line and the deploy files.
+	if *adminIPs != "" {
+		cfg.AdminAllowedIPs = strings.Split(*adminIPs, ",")
+	} else if v := os.Getenv("TINYICE_ADMIN_ALLOWED_IPS"); v != "" {
+		cfg.AdminAllowedIPs = strings.Split(v, ",")
 	}
 	srv := server.NewServer(cfg, authLogger, Version, Commit, setupToken)
 
