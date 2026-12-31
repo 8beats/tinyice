@@ -307,6 +307,10 @@ type Config struct {
 	// faces the internet directly. When populated, loopback is no longer
 	// auto-whitelisted, so ops behind a reverse proxy see real client IPs.
 	TrustedProxies []string `json:"trusted_proxies"`
+	// AdminAllowedIPs (8beats fork) limits the API and the admin UI to these
+	// client addresses (exact IPs or CIDRs). Streams and public pages stay
+	// open to all. Empty = no limit.
+	AdminAllowedIPs []string `json:"admin_allowed_ips,omitempty"`
 
 	AdminPassword  string            `json:"admin_password"`
 	AdminUser      string            `json:"admin_user"`
