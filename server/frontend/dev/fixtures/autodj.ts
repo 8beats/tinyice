@@ -53,7 +53,7 @@ interface Entry { id: number; path: string; title: string }
 interface Inst {
   name: string; mount: string; format: string; bitrate: number; enabled: boolean
   music_dir: string; mpd_enabled: boolean; mpd_port: string; last_playlist: string
-  song_command: string; song_command_timeout: number; on_play_command: string; on_play_command_timeout: number
+  song_command: string; song_command_timeout: number; on_play_command: string; on_play_command_timeout: number; on_shutdown_command: string
   loop: boolean; inject_metadata: boolean; visible: boolean; shuffle: boolean
   state: 0 | 1 | 2
   playlist: Entry[]; nextId: number; version: number
@@ -69,7 +69,7 @@ const mk = (o: Partial<Inst> & Pick<Inst, 'name' | 'mount'>, n: number, from: nu
   for (let i = 0; i < n; i++) { const t = LIBRARY[(from + i * 7) % LIBRARY.length]; playlist.push({ id: i + 1, path: abs(t), title: t.title }) }
   return {
     format: 'mp3', bitrate: 128, enabled: true, music_dir: ROOT, mpd_enabled: false, mpd_port: '', last_playlist: 'Main Rotation.pls',
-    song_command: '', song_command_timeout: 0, on_play_command: '', on_play_command_timeout: 0,
+    song_command: '', song_command_timeout: 0, on_play_command: '', on_play_command_timeout: 0, on_shutdown_command: '',
     loop: true, inject_metadata: true, visible: true, shuffle: false, state: 0, playlist, nextId: n + 1, version: 1,
     queue: [], pos: 0, cur: null, startedAt: 0, pausedAt: 0, pausedFor: 0, volume: 1, ...o,
   }
@@ -132,7 +132,7 @@ function info(i: Inst) {
     shuffle: i.shuffle, loop: i.loop, inject_metadata: i.inject_metadata, visible: i.visible, music_dir: i.music_dir, format: i.format,
     bitrate: i.bitrate, enabled: i.enabled, mpd_enabled: i.mpd_enabled, mpd_port: i.mpd_port, last_playlist: i.last_playlist,
     song_command: i.song_command, song_command_timeout: i.song_command_timeout, on_play_command: i.on_play_command,
-    on_play_command_timeout: i.on_play_command_timeout, queue: i.queue.map((q) => ({ ...q })),
+    on_play_command_timeout: i.on_play_command_timeout, on_shutdown_command: i.on_shutdown_command, queue: i.queue.map((q) => ({ ...q })),
   }
 }
 function frame(i: Inst) {
@@ -200,6 +200,7 @@ function applyCfg(i: Inst, b: Record<string, any>, creating: boolean): { status:
   i.song_command_timeout = b.song_command_timeout ?? 0
   i.on_play_command = b.on_play_command ?? ''
   i.on_play_command_timeout = b.on_play_command_timeout ?? 0
+  i.on_shutdown_command = b.on_shutdown_command ?? ''
   return null
 }
 

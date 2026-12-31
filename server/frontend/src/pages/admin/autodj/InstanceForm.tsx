@@ -10,12 +10,12 @@ interface Form {
   name: string; mount: string; music_dir: string; format: string; bitrate: string
   loop: boolean; inject_metadata: boolean; visible: boolean
   mpd_enabled: boolean; mpd_port: string; mpd_password: string
-  song_command: string; song_command_timeout: string; on_play_command: string; on_play_command_timeout: string
+  song_command: string; song_command_timeout: string; on_play_command: string; on_play_command_timeout: string; on_shutdown_command: string
 }
 
 const blank: Form = {
   name: '', mount: '', music_dir: '', format: 'mp3', bitrate: '128', loop: true, inject_metadata: true, visible: true,
-  mpd_enabled: false, mpd_port: '', mpd_password: '', song_command: '', song_command_timeout: '5', on_play_command: '', on_play_command_timeout: '10',
+  mpd_enabled: false, mpd_port: '', mpd_password: '', song_command: '', song_command_timeout: '5', on_play_command: '', on_play_command_timeout: '10', on_shutdown_command: '',
 }
 
 const fromInstance = (i: DjInstance): Form => ({
@@ -23,6 +23,7 @@ const fromInstance = (i: DjInstance): Form => ({
   loop: i.loop, inject_metadata: i.inject_metadata, visible: i.visible, mpd_enabled: i.mpd_enabled, mpd_port: i.mpd_port, mpd_password: '',
   song_command: i.song_command, song_command_timeout: String(i.song_command_timeout || 5),
   on_play_command: i.on_play_command, on_play_command_timeout: String(i.on_play_command_timeout || 10),
+  on_shutdown_command: i.on_shutdown_command ?? '',
 })
 
 type Errors = Partial<Record<keyof Form, string>>
@@ -74,7 +75,7 @@ export function InstanceForm({ open, onOpenChange, instance, existingMounts }: {
     const cfg: DjConfig = {
       name: f.name.trim(), mount, music_dir: f.music_dir.trim(), format: f.format, bitrate: Number(f.bitrate),
       loop: f.loop, inject_metadata: f.inject_metadata, visible: f.visible, mpd_enabled: f.mpd_enabled, mpd_port: f.mpd_enabled ? f.mpd_port : '',
-      song_command: f.song_command.trim(), on_play_command: f.on_play_command.trim(),
+      song_command: f.song_command.trim(), on_play_command: f.on_play_command.trim(), on_shutdown_command: f.on_shutdown_command.trim(),
       ...(f.song_command.trim() ? { song_command_timeout: Number(f.song_command_timeout) } : {}),
       ...(f.on_play_command.trim() ? { on_play_command_timeout: Number(f.on_play_command_timeout) } : {}),
       // Sent only when typed: an empty value means "keep the stored password".
@@ -145,7 +146,10 @@ export function InstanceForm({ open, onOpenChange, instance, existingMounts }: {
               <Input mono value={f.on_play_command} onChange={(e) => set('on_play_command', e.target.value)} placeholder="/usr/local/bin/notify.sh" />
             </Field>
             {f.on_play_command.trim() && <Field label="On-play timeout (s)" error={errors.on_play_command_timeout}><Input mono type="number" className="w-28" min={1} max={60} value={f.on_play_command_timeout} onChange={(e) => set('on_play_command_timeout', e.target.value)} /></Field>}
-            <p className="text-xs text-faint">Both commands run through a shell as the server user.</p>
+            <Field label="On-shutdown command" hint="Runs when the server stops (SIGTERM or SIGINT) while this AutoDJ plays, 3 s at most. Environment: the on-play variables, plus TINYICE_POSITION and TINYICE_DURATION (seconds).">
+              <Input mono value={f.on_shutdown_command} onChange={(e) => set('on_shutdown_command', e.target.value)} placeholder="/usr/local/bin/on-shutdown.sh" />
+            </Field>
+            <p className="text-xs text-faint">These commands run through a shell as the server user.</p>
           </div>
           <button type="submit" className="hidden" />
         </form>

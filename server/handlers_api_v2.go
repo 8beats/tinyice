@@ -499,6 +499,7 @@ func (s *Server) apiGetAutoDJ(w http.ResponseWriter, r *http.Request) {
 		SongCommandTimeout   int                  `json:"song_command_timeout"`
 		OnPlayCommand        string               `json:"on_play_command"`
 		OnPlayCommandTimeout int                  `json:"on_play_command_timeout"`
+		OnShutdownCommand    string               `json:"on_shutdown_command"`
 		Queue                []relay.PlaylistItem `json:"queue"`
 	}
 
@@ -529,6 +530,7 @@ func (s *Server) apiGetAutoDJ(w http.ResponseWriter, r *http.Request) {
 			SongCommandTimeout:   adj.SongCommandTimeout,
 			OnPlayCommand:        adj.OnPlayCommand,
 			OnPlayCommandTimeout: adj.OnPlayCommandTimeout,
+			OnShutdownCommand:    adj.OnShutdownCommand,
 			Loop:                 adj.Loop,
 			InjectMetadata:       adj.InjectMetadata,
 			Visible:              adj.Visible,
@@ -596,6 +598,7 @@ func (s *Server) apiCreateAutoDJ(w http.ResponseWriter, r *http.Request) {
 		SongCommandTimeout   int    `json:"song_command_timeout"`
 		OnPlayCommand        string `json:"on_play_command"`
 		OnPlayCommandTimeout int    `json:"on_play_command_timeout"`
+		OnShutdownCommand    string `json:"on_shutdown_command"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		jsonError(w, "Invalid request body", http.StatusBadRequest)
@@ -648,6 +651,7 @@ func (s *Server) apiCreateAutoDJ(w http.ResponseWriter, r *http.Request) {
 		SongCommandTimeout:   body.SongCommandTimeout,
 		OnPlayCommand:        body.OnPlayCommand,
 		OnPlayCommandTimeout: body.OnPlayCommandTimeout,
+		OnShutdownCommand:    body.OnShutdownCommand,
 	}
 
 	s.Config.AutoDJs = append(s.Config.AutoDJs, adj)
@@ -725,6 +729,7 @@ func (s *Server) apiUpdateAutoDJ(w http.ResponseWriter, r *http.Request) {
 		SongCommandTimeout   int     `json:"song_command_timeout"`
 		OnPlayCommand        string  `json:"on_play_command"`
 		OnPlayCommandTimeout int     `json:"on_play_command_timeout"`
+		OnShutdownCommand    string  `json:"on_shutdown_command"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		jsonError(w, "Invalid request body", http.StatusBadRequest)
@@ -808,6 +813,7 @@ func (s *Server) apiUpdateAutoDJ(w http.ResponseWriter, r *http.Request) {
 	target.SongCommandTimeout = body.SongCommandTimeout
 	target.OnPlayCommand = body.OnPlayCommand
 	target.OnPlayCommandTimeout = body.OnPlayCommandTimeout
+	target.OnShutdownCommand = body.OnShutdownCommand
 
 	// Start BEFORE persisting: the old streamer is already torn down, so
 	// if the new configuration can't start (a taken MPD port, a bad

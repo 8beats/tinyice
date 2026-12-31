@@ -35,7 +35,7 @@ POST /api/tokens
 | Scope | Requests |
 |---|---|
 | `read` | `GET /api/autodj`, `GET /api/autodj/queue?mount=`, `GET /api/autodj/{mount}/queue`, `GET /api/streams`, `GET /api/stats` |
-| `autodj:control` | `POST /api/autodj/next?mount=`, `POST /api/autodj/{mount}/next`, `POST /api/autodj/queue`, `POST /api/autodj/{mount}/queue`, `POST /api/autodj/{mount}/playlist/playnext` |
+| `autodj:control` | `POST /api/autodj/next?mount=`, `POST /api/autodj/{mount}/next`, `POST /api/autodj/queue`, `POST /api/autodj/{mount}/queue`, `POST /api/autodj/{mount}/playlist/playnext`, `POST /api/autodj/scan?mount=`, `POST /api/autodj/{mount}/scan` |
 | `metadata` | `POST /admin/metadata?mount=&song=` |
 
 - Any other request with a limited token gets `403`: config, users, tokens, other AutoDJ actions (play, pause, playlist, volume...), and the admin pages.
@@ -43,6 +43,20 @@ POST /api/tokens
 - A token never gets more than its user. It acts as a `dj` that only owns the token's mounts, and only the mounts its user can reach (a superadmin reaches every mount).
 - An expired token gets `401`, limited or not.
 - `GET /api/tokens` shows `mounts` and `scopes` for a limited token. They are absent for an unlimited token.
+
+### AutoDJ shutdown command and rescan
+
+**Shutdown command.** `on_shutdown_command` is an AutoDJ field, like `on_play_command`: set it with `POST /api/autodj` or `PUT /api/autodj?mount=` (a `PUT` without it clears it, as for the other commands), read it in `GET /api/autodj`. On SIGTERM or SIGINT, before the graceful shutdown, tinyice runs it through `sh -c` (in `music_dir`) for each AutoDJ that is playing. The commands run in parallel, and are killed after 3 seconds in all: shutdown never waits longer. A paused or stopped AutoDJ runs nothing. The command gets:
+
+| Variable | Value |
+|---|---|
+| `TINYICE_ARTIST`, `TINYICE_TITLE`, `TINYICE_ALBUM` | The current track's tags, as for `on_play_command` |
+| `TINYICE_FILE` | The current file's path |
+| `TINYICE_MOUNT` | The AutoDJ's mount |
+| `TINYICE_POSITION` | Seconds played in the current file, paused time not counted (`123.456`) |
+| `TINYICE_DURATION` | The file's length in seconds, `0.000` when unknown |
+
+**Rescan.** `POST /api/autodj/scan?mount=` or `POST /api/autodj/{mount}/scan` reads `music_dir` again: new files are added at the end of the playlist, and entries whose file was deleted from `music_dir` are removed (entries outside `music_dir` stay). The playlist's order and the next track don't change. Answer: `{"status": "scanned", "added": 1, "removed": 0, "playlist_len": 4}`. The AutoDJ doesn't watch its folder: call this after changing it. The Studio's SCAN button, `/admin/player/scan` and MPD's `update` do the same scan.
 
 ## Admin Endpoints
 

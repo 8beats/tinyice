@@ -256,7 +256,7 @@ paths:
                   description: |
                     Optional. What a limited token may do on its mounts: read (GET /api/autodj,
                     /api/autodj/queue, /api/streams, /api/stats), autodj:control (POST
-                    /api/autodj/next and the queue), metadata (POST /admin/metadata).
+                    /api/autodj/next, /api/autodj/scan and the queue), metadata (POST /admin/metadata).
                     A limited token gets 403 on every other route.
       responses:
         "200":
@@ -493,6 +493,12 @@ paths:
                   type: boolean
                   default: false
                   description: Show on public explore/landing pages
+                on_shutdown_command:
+                  type: string
+                  description: >-
+                    Runs through sh -c on SIGTERM/SIGINT, before the graceful shutdown,
+                    when this AutoDJ is playing (3 s at most for all AutoDJs). Gets the
+                    on_play_command variables plus TINYICE_POSITION and TINYICE_DURATION.
       responses:
         "200":
           description: AutoDJ created and started
@@ -568,6 +574,45 @@ paths:
       responses:
         "200":
           description: Skipped
+
+  /api/autodj/scan:
+    post:
+      tags: [AutoDJ]
+      summary: Rescan the music directory
+      description: >-
+        Adds the new files of music_dir at the end of the playlist and removes the
+        entries whose file was deleted from music_dir. Also at
+        /api/autodj/{mount}/scan. A limited token needs the autodj:control scope.
+      security:
+        - session: []
+        - bearer: []
+      parameters:
+        - name: mount
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scanned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: scanned
+                  added:
+                    type: integer
+                  removed:
+                    type: integer
+                  playlist_len:
+                    type: integer
+        "404":
+          description: Streamer not found
+        "422":
+          description: The music directory can't be read, or isn't set
 
   /api/autodj/shuffle:
     post:
@@ -1689,6 +1734,8 @@ components:
         mpd_port:
           type: string
         last_playlist:
+          type: string
+        on_shutdown_command:
           type: string
         queue:
           type: array
